@@ -1,11 +1,14 @@
 {
-  "name": "aws-pdf-textract-pipeline",
+  "name": "righthisway",
   "version": "1.0.0",
-  "description": "Scheduled pipline for AWS textract + lambda",
+  "description": "Configurable automation tool for booking restaurant reservations on Resy.com",
   "private": true,
+  "workspaces": [
+    "landing-page"
+  ],
   "scripts": {
-    "build": "tsc",
-    "test": "jest",
+    "build": "yarn workspaces run build",
+    "test": "yarn workspaces run test",
     "watch": "tsc -w",
     "cdk": "cdk"
   },

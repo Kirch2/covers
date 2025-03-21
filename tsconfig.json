@@ -1,23 +1,17 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2018",
-    "module": "commonjs",
-    "lib": ["es2016", "dom", "es2017.object", "es2017.string"],
-    "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": false,
+    "outDir": "dist",
+    "rootDir": "src",
     "inlineSourceMap": true,
-    "inlineSources": true,
-    "experimentalDecorators": true,
-    "strictPropertyInitialization": false,
+    "inlineSources": true
   },
   "exclude": [
-    "./landing-page"
+    "node_modules",
+    "landing-page",
+    "dist"
+  ],
+  "include": [
+    "src/**/*"
   ]
 }
