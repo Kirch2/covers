@@ -43,7 +43,7 @@ cdk deploy
 
 **License**
 
-Opens source under the MIT License.
+Open source under the MIT License.
 
 Built with :heart: by [kirch2](https://twitter.com/kirch2)
 
