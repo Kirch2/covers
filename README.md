@@ -167,6 +167,30 @@ covers watch --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM"
 
 ---
 
+## MCP server
+
+The package also ships `covers-mcp`, a [Model Context Protocol](https://modelcontextprotocol.io) server (stdio transport) that exposes the core functionality as tools for AI assistants:
+
+| Tool | Description |
+|------|-------------|
+| `search_slots` | Search available slots at a restaurant (`date` required; `restaurant`, `party_size`, `time` optional) |
+| `book_slot` | Book an exact slot (`date` and `slot_time` required) |
+| `list_reservations` | List upcoming reservations |
+| `login` | Re-authenticate using `RESY_EMAIL` / `RESY_PASSWORD` from the environment (only needed when the saved session expires) |
+
+The server always runs the browser headless and reuses the session saved in `~/.covers/config.json`, so run `covers login` once before using it. If `restaurant` is omitted, tools fall back to `defaultRestaurant` in the config file.
+
+Register it with Claude Code:
+
+```bash
+npm run build && npm link   # makes covers-mcp available on PATH
+claude mcp add covers -- covers-mcp
+```
+
+Or point any MCP client at `node dist/mcp.js`.
+
+---
+
 ## Configuration
 
 ### `.env`
@@ -188,8 +212,10 @@ Credentials in `.env` are used automatically — no interactive prompt needed.
 Persisted between runs. Created on first login. Stores:
 
 - `email` — your Resy email (if saved)
+- `defaultRestaurant` — fallback restaurant name (used by the MCP tools when `restaurant` is omitted)
 - `defaultPartySize` — falls back to this when `--party` is not given
 - `defaultTimePreference` — falls back to this for slot filtering
+- `defaultCity` — Resy city slug, e.g. `"new-york-ny"` (default: `"new-york-ny"`)
 - `timezone` — IANA timezone string, e.g. `"America/New_York"`
 - `sessionCookies` — Playwright session cookies saved after `covers login`; this is what keeps you logged in across runs
 
@@ -242,7 +268,9 @@ npm run build:watch
 ```
 src/
 ├── index.ts                  # CLI entry point, registers all commands
+├── mcp.ts                    # covers-mcp MCP server (stdio)
 ├── commands/
+│   ├── shared.ts             # Helpers shared across commands
 │   ├── login.ts              # covers login
 │   ├── search.ts             # covers search
 │   ├── book.ts               # covers book
@@ -266,10 +294,8 @@ src/
     ├── display.ts            # Tables, spinners, colored output
     └── errors.ts             # Typed error classes and error handler
 tests/
-├── unit/
-│   ├── date.test.ts
-│   ├── config.test.ts
-│   └── getPreferredSlot.test.ts
-└── e2e/
-    └── login.test.ts         # Requires live credentials
+└── unit/
+    ├── date.test.ts
+    ├── config.test.ts
+    └── getPreferredSlot.test.ts
 ```
