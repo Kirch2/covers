@@ -42,6 +42,16 @@ export function printReservations(reservations: Reservation[]): void {
   });
 }
 
+/** Prints the details of a single confirmed reservation. */
+export function printReservationDetails(res: Reservation): void {
+  info('Restaurant: ' + res.restaurant);
+  info('Date: ' + res.date + ' at ' + res.time);
+  info('Party: ' + res.partySize + ' guests');
+  if (res.confirmationCode !== undefined) {
+    info('Confirmation: ' + res.confirmationCode);
+  }
+}
+
 /**
  * Creates and starts an ora spinner with the given text.
  */

@@ -1,21 +1,7 @@
-import {
-  format,
-  parse,
-  isWeekend as dfIsWeekend,
-  isSameDay as dfIsSameDay,
-  addDays as dfAddDays,
-} from 'date-fns';
+import { format, parse } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 
 const TIMEZONE = process.env['TIMEZONE'] ?? 'America/New_York';
-
-/**
- * Formats a Date as "YYYY-MM-DD" in the configured timezone.
- */
-export function formatDateForResy(date: Date): string {
-  const zoned = toZonedTime(date, TIMEZONE);
-  return format(zoned, 'yyyy-MM-dd');
-}
 
 /**
  * Parses a human time string like "7:30 PM", "19:30", "7pm" into a Date.
@@ -52,49 +38,4 @@ export function parseTimeString(time: string, referenceDate?: Date): Date {
   }
 
   throw new Error(`Unable to parse time string: "${time}"`);
-}
-
-/**
- * Returns true if the date falls on a Saturday or Sunday in the configured timezone.
- */
-export function isWeekend(date: Date): boolean {
-  const zoned = toZonedTime(date, TIMEZONE);
-  return dfIsWeekend(zoned);
-}
-
-/**
- * Adds n days to date and returns a new Date. Does not mutate the original.
- */
-export function addDays(date: Date, n: number): Date {
-  return dfAddDays(date, n);
-}
-
-/**
- * Formats a Date as "7:30 PM" in the configured timezone.
- */
-export function formatTimeForDisplay(date: Date): string {
-  const zoned = toZonedTime(date, TIMEZONE);
-  return format(zoned, 'h:mm a');
-}
-
-/**
- * Returns true when a and b fall on the same calendar day in the configured timezone.
- */
-export function isSameDay(a: Date, b: Date): boolean {
-  const zonedA = toZonedTime(a, TIMEZONE);
-  const zonedB = toZonedTime(b, TIMEZONE);
-  return dfIsSameDay(zonedA, zonedB);
-}
-
-/**
- * Sorts an array of slot-like objects (that have a `time` string) in
- * ascending chronological order. Returns a new array; does not mutate the input.
- */
-export function sortSlotsByTime<T extends { time: string }>(slots: T[]): T[] {
-  const reference = new Date();
-  return [...slots].sort((a, b) => {
-    const tA = parseTimeString(a.time, reference).getTime();
-    const tB = parseTimeString(b.time, reference).getTime();
-    return tA - tB;
-  });
 }

@@ -9,10 +9,11 @@ import {
 import { loadConfig, saveConfig } from './config/index.js';
 import { launchBrowser, closeBrowser, restoreSession, saveSession } from './browser/session.js';
 import { login } from './resy/auth.js';
-import { findRestaurant, getAvailableSlots, filterSlotsByTime, venueKey } from './resy/search.js';
+import { getAvailableSlots, filterSlotsByTime, resolveVenue } from './resy/search.js';
 import { bookSlot } from './resy/book.js';
 import { getUpcomingReservations } from './resy/list.js';
-import type { Browser } from 'playwright';
+import type { Config } from './resy/types.js';
+import type { Page } from 'playwright';
 
 const server = new Server(
   { name: 'resy', version: '0.1.0' },
@@ -70,21 +71,40 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 // Tool execution
 // ---------------------------------------------------------------------------
 
+/** Text content payload for a successful tool result. */
+function textResult(payload: unknown) {
+  return {
+    content: [{
+      type: 'text' as const,
+      text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2),
+    }],
+  };
+}
+
+/** Text content payload for a failed tool result. */
+function errorResult(message: string) {
+  return { content: [{ type: 'text' as const, text: `Error: ${message}` }], isError: true };
+}
+
+/**
+ * Run `fn` against a fresh headless page with the saved session restored,
+ * closing the browser afterwards regardless of outcome.
+ */
+async function withPage<T>(config: Config, fn: (page: Page) => Promise<T>): Promise<T> {
+  const { browser, page } = await launchBrowser(true); // headless for MCP
+  try {
+    await restoreSession(page, config);
+    return await fn(page);
+  } finally {
+    await closeBrowser(browser);
+  }
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
   const input = (args ?? {}) as Record<string, unknown>;
 
   const config = loadConfig();
-
-  const withBrowser = async <T>(fn: (browser: Browser) => Promise<T>): Promise<T> => {
-    const { browser, page } = await launchBrowser(true); // headless for MCP
-    try {
-      await restoreSession(page, config);
-      return await fn(browser);
-    } finally {
-      await closeBrowser(browser);
-    }
-  };
 
   try {
     // ── search_slots ────────────────────────────────────────────────────────
@@ -96,42 +116,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const city = config.defaultCity ?? 'new-york-ny';
 
       if (!restaurantName) {
-        return { content: [{ type: 'text', text: 'Error: restaurant name required (or set defaultRestaurant in config)' }], isError: true };
+        return errorResult('restaurant name required (or set defaultRestaurant in config)');
       }
 
-      const slots = await withBrowser(async (_browser) => {
-        const { browser: b, page } = await launchBrowser(true);
-        try {
-          await restoreSession(page, config);
-          const cachedUrl = config.venueCache?.[venueKey(restaurantName)];
-          const restaurant = await findRestaurant(page, restaurantName, city, cachedUrl);
-
-          if (!cachedUrl) {
-            saveConfig({ ...config, venueCache: { ...(config.venueCache ?? {}), [venueKey(restaurantName)]: restaurant.url.split('?')[0] } });
-          }
-
-          let found = await getAvailableSlots(page, restaurant, date, partySize);
-          if (time !== undefined && found.length > 0) {
-            const filtered = filterSlotsByTime(found, time);
-            if (filtered.length > 0) found = filtered;
-          }
-          return { restaurant, slots: found };
-        } finally {
-          await closeBrowser(b);
+      const result = await withPage(config, async (page) => {
+        const restaurant = await resolveVenue(page, restaurantName, city, config);
+        let slots = await getAvailableSlots(page, restaurant, date, partySize);
+        if (time !== undefined && slots.length > 0) {
+          const filtered = filterSlotsByTime(slots, time);
+          if (filtered.length > 0) slots = filtered;
         }
+        return { restaurant: restaurant.name, date, party_size: partySize, slots };
       });
 
-      return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            restaurant: (slots as { restaurant: { name: string; url: string } }).restaurant.name,
-            date,
-            party_size: partySize,
-            slots: (slots as { slots: Array<{ time: string; tableType: string; partySize: number; token: string }> }).slots,
-          }, null, 2),
-        }],
-      };
+      return textResult(result);
     }
 
     // ── book_slot ───────────────────────────────────────────────────────────
@@ -143,58 +141,28 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const city = config.defaultCity ?? 'new-york-ny';
 
       if (!restaurantName) {
-        return { content: [{ type: 'text', text: 'Error: restaurant name required (or set defaultRestaurant in config)' }], isError: true };
+        return errorResult('restaurant name required (or set defaultRestaurant in config)');
       }
 
-      const { browser: b, page } = await launchBrowser(true);
-      let reservation;
-      try {
-        await restoreSession(page, config);
-        const cachedUrl = config.venueCache?.[venueKey(restaurantName)];
-        const restaurant = await findRestaurant(page, restaurantName, city, cachedUrl);
-
-        if (!cachedUrl) {
-          saveConfig({ ...config, venueCache: { ...(config.venueCache ?? {}), [venueKey(restaurantName)]: restaurant.url.split('?')[0] } });
-        }
-
+      return await withPage(config, async (page) => {
+        const restaurant = await resolveVenue(page, restaurantName, city, config);
         const slots = await getAvailableSlots(page, restaurant, date, partySize);
         const target = slots.find(s => s.time.toLowerCase() === slotTime.toLowerCase())
           ?? slots.find(s => s.time.toLowerCase().includes(slotTime.toLowerCase()));
 
         if (!target) {
-          return { content: [{ type: 'text', text: `No slot found matching "${slotTime}". Available: ${slots.map(s => s.time).join(', ') || 'none'}` }], isError: true };
+          return errorResult(`no slot found matching "${slotTime}". Available: ${slots.map(s => s.time).join(', ') || 'none'}`);
         }
 
-        reservation = await bookSlot(page, target);
-      } finally {
-        await closeBrowser(b);
-      }
-
-      return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify(reservation, null, 2),
-        }],
-      };
+        const reservation = await bookSlot(page, target);
+        return textResult(reservation);
+      });
     }
 
     // ── list_reservations ───────────────────────────────────────────────────
     if (name === 'list_reservations') {
-      const { browser: b, page } = await launchBrowser(true);
-      let reservations;
-      try {
-        await restoreSession(page, config);
-        reservations = await getUpcomingReservations(page);
-      } finally {
-        await closeBrowser(b);
-      }
-
-      return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify(reservations, null, 2),
-        }],
-      };
+      const reservations = await withPage(config, (page) => getUpcomingReservations(page));
+      return textResult(reservations);
     }
 
     // ── login ───────────────────────────────────────────────────────────────
@@ -203,25 +171,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const password = process.env['RESY_PASSWORD'];
 
       if (!email || !password) {
-        return { content: [{ type: 'text', text: 'Error: RESY_EMAIL and RESY_PASSWORD environment variables must be set' }], isError: true };
+        return errorResult('RESY_EMAIL and RESY_PASSWORD environment variables must be set');
       }
 
-      const { browser: b, page } = await launchBrowser(true);
-      try {
+      await withPage(config, async (page) => {
         await login(page, email, password);
         await saveSession(page, config, saveConfig);
-      } finally {
-        await closeBrowser(b);
-      }
+      });
 
-      return { content: [{ type: 'text', text: 'Logged in successfully. Session saved.' }] };
+      return textResult('Logged in successfully. Session saved.');
     }
 
-    return { content: [{ type: 'text', text: `Unknown tool: ${name}` }], isError: true };
+    return errorResult(`unknown tool: ${name}`);
 
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { content: [{ type: 'text', text: `Error: ${message}` }], isError: true };
+    return errorResult(message);
   }
 });
 

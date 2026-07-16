@@ -33,14 +33,6 @@ export class BookingError extends ResyError {
   }
 }
 
-export class NetworkError extends ResyError {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NetworkError';
-    Object.setPrototypeOf(this, new.target.prototype);
-  }
-}
-
 export function handleError(e: unknown, debug: boolean): never {
   if (debug) {
     if (e instanceof Error) {

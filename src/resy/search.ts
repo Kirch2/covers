@@ -1,8 +1,9 @@
 import { type Page } from 'playwright';
-import { type Restaurant, type Slot } from '../resy/types.js';
+import { type Config, type Restaurant, type Slot } from '../resy/types.js';
 import { selectors } from '../browser/selectors.js';
 import { NotFoundError } from '../utils/errors.js';
 import { parseTimeString } from '../utils/date.js';
+import { saveConfig } from '../config/index.js';
 
 // ---------------------------------------------------------------------------
 // findRestaurant
@@ -24,6 +25,26 @@ import { parseTimeString } from '../utils/date.js';
 /** Normalised key used to look up venues in the cache. */
 export function venueKey(name: string): string {
   return name.toLowerCase().trim();
+}
+
+/**
+ * Find a restaurant, using the venue-URL cache in `config` to skip the
+ * search/autocomplete flow on repeat lookups. On a first-time resolution the
+ * venue URL is persisted back to the config cache.
+ */
+export async function resolveVenue(
+  page: Page,
+  name: string,
+  city: string,
+  config: Config,
+): Promise<Restaurant> {
+  const cachedUrl = config.venueCache?.[venueKey(name)];
+  const restaurant = await findRestaurant(page, name, city, cachedUrl);
+  if (cachedUrl === undefined) {
+    const baseUrl = restaurant.url.split('?')[0];
+    saveConfig({ ...config, venueCache: { ...(config.venueCache ?? {}), [venueKey(name)]: baseUrl } });
+  }
+  return restaurant;
 }
 
 export async function findRestaurant(
@@ -210,148 +231,6 @@ export async function getAvailableSlots(
   const slots = await scrapeSlots(page, partySize);
 
   return slots;
-}
-
-/**
- * Set the date picker to the requested date.
- *
- * Fallback chain:
- *   1. selectors.search.datePicker (CSS selector when Resy's DOM is known)
- *   2. An <input type="date"> element
- *   3. A button or element containing the current date text — click it to open
- *      a calendar, then type the new date.
- */
-async function selectDate(page: Page, date: string): Promise<void> {
-  // selectors.search.datePicker is a CSS selector filled in once Resy's live DOM
-  // is inspected; while it is empty we fall through to generic strategies.
-  if (selectors.search.datePicker !== '') {
-    const picker = page.locator(selectors.search.datePicker).first();
-    await picker.waitFor({ state: 'visible', timeout: 10_000 });
-    // Try fill first (works for <input type="date">), then click+type for
-    // custom date-picker widgets that intercept keyboard input.
-    try {
-      await picker.fill(date);
-    } catch {
-      await picker.click();
-      await picker.type(date);
-    }
-    return;
-  }
-
-  // Fallback 1: native <input type="date">
-  const dateInput = page.locator('input[type="date"]').first();
-  const hasDateInput = await dateInput
-    .waitFor({ state: 'visible', timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-
-  if (hasDateInput) {
-    await dateInput.fill(date);
-    return;
-  }
-
-  // Fallback 2: look for a labelled date control by ARIA or common class names
-  // and attempt a fill; if that fails, click to open the calendar and type.
-  const ariaDatePicker = page
-    .locator('[aria-label*="date" i], [data-testid*="date" i], button[class*="date" i]')
-    .first();
-
-  const hasAria = await ariaDatePicker
-    .waitFor({ state: 'visible', timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-
-  if (hasAria) {
-    try {
-      await ariaDatePicker.fill(date);
-    } catch {
-      await ariaDatePicker.click();
-      // After opening a calendar picker, look for an input that became visible
-      const calendarInput = page.locator('input[type="date"], input[placeholder*="date" i]').first();
-      await calendarInput
-        .waitFor({ state: 'visible', timeout: 5_000 })
-        .catch(() => undefined);
-      await calendarInput.fill(date).catch(() => undefined);
-    }
-  }
-  // If no date picker is found we proceed — the restaurant page may already
-  // show the default date's slots and the date cannot be changed via UI at
-  // this URL (some Resy pages embed the date in the query string instead).
-}
-
-/**
- * Set the party size control to the requested value.
- *
- * Fallback chain:
- *   1. selectors.search.partySizeSelect (CSS selector when Resy's DOM is known)
- *   2. A <select> element whose options contain party-size numbers
- *   3. Increment/decrement buttons labelled "+" / "guests" patterns
- */
-async function selectPartySize(page: Page, partySize: number): Promise<void> {
-  // selectors.search.partySizeSelect is a CSS selector set once Resy's live DOM
-  // is inspected; while it is empty we fall through to generic strategies.
-  if (selectors.search.partySizeSelect !== '') {
-    const select = page.locator(selectors.search.partySizeSelect).first();
-    await select.waitFor({ state: 'visible', timeout: 10_000 });
-    try {
-      await select.selectOption({ value: String(partySize) });
-    } catch {
-      await select.selectOption({ label: String(partySize) });
-    }
-    return;
-  }
-
-  // Fallback 1: native <select> that contains a matching option
-  const selectEl = page
-    .locator('select[aria-label*="guest" i], select[aria-label*="party" i], select[name*="party" i], select[name*="guest" i]')
-    .first();
-
-  const hasSelect = await selectEl
-    .waitFor({ state: 'visible', timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-
-  if (hasSelect) {
-    await selectEl.selectOption({ value: String(partySize) }).catch(async () => {
-      await selectEl.selectOption({ label: String(partySize) });
-    });
-    return;
-  }
-
-  // Fallback 2: stepper buttons (+/-) — click "+" until the displayed count
-  // matches partySize or we exceed a reasonable maximum.
-  const plusButton = page
-    .locator('button[aria-label*="add" i], button[aria-label*="increase" i], button[aria-label*="plus" i]')
-    .first();
-
-  const hasStepper = await plusButton
-    .waitFor({ state: 'visible', timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-
-  if (hasStepper) {
-    // Read the current party size displayed near the stepper if possible
-    const stepperValueEl = page
-      .locator('[aria-label*="guest" i], [data-testid*="party" i]')
-      .first();
-    let current = 2; // Resy defaults to 2
-    try {
-      const txt = (await stepperValueEl.innerText({ timeout: 2_000 })).trim();
-      const parsed = parseInt(txt, 10);
-      if (!isNaN(parsed)) current = parsed;
-    } catch {
-      // Use the 2-guest default assumption.
-    }
-
-    const maxClicks = 20;
-    let clicks = 0;
-    while (current < partySize && clicks < maxClicks) {
-      await plusButton.click();
-      current++;
-      clicks++;
-    }
-  }
-  // If nothing matched, proceed with whatever the page currently shows.
 }
 
 /**

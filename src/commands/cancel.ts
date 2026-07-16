@@ -25,8 +25,8 @@ export const cancelCommand = new Command('cancel')
     const spin = spinner('Fetching your reservations...');
 
     try {
-      // ── 2. Launch browser (headless) ────────────────────────────────────────
-      const { browser: b, page } = await launchBrowser(false);
+      // ── 2. Launch browser (headed unless HEADLESS=true) ─────────────────────
+      const { browser: b, page } = await launchBrowser();
       browser = b;
 
       // ── 3. Restore session ──────────────────────────────────────────────────

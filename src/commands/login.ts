@@ -1,10 +1,9 @@
 import { Command } from 'commander';
 import { input, password } from '@inquirer/prompts';
-import ora from 'ora';
 import { loadConfig, saveConfig } from '../config/index.js';
 import { launchBrowser, closeBrowser, restoreSession, saveSession, isLoggedIn } from '../browser/session.js';
 import { login } from '../resy/auth.js';
-import { success } from '../utils/display.js';
+import { spinner, success } from '../utils/display.js';
 import { handleError } from '../utils/errors.js';
 
 interface LoginOptions {
@@ -41,13 +40,13 @@ export const loginCommand = new Command('login')
     }
 
     // ── 4. Start spinner ──────────────────────────────────────────────────────
-    const spin = ora('Logging in to Resy...').start();
+    const spin = spinner('Logging in to Resy...');
 
     let browser: import('playwright').Browser | undefined;
 
     try {
-      // ── 5. Launch browser (non-headless) ────────────────────────────────────
-      const { browser: b, page } = await launchBrowser(false);
+      // ── 5. Launch browser (headed unless HEADLESS=true) ─────────────────────
+      const { browser: b, page } = await launchBrowser();
       browser = b;
 
       // ── 6. Restore existing session cookies ─────────────────────────────────

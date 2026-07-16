@@ -16,19 +16,10 @@ export const selectors = {
     // Venue-specific results have a div.Suggestion inside [role="option"].
     // This filters out any generic "see all results" option at the top.
     searchResult: '[role="option"]:has(div.Suggestion)',
-    // Date selection control (CSS selector or input[type="date"]).
-    // Fallback: input[type="date"] → [aria-label*="date" i] → [data-testid*="date" i]
-    datePicker: '',
-    // Party size dropdown or stepper.
-    // Fallback: select[aria-label*="guest" i] → stepper +/- buttons
-    partySizeSelect: 'select#party_size',
     // Individual available time-slot button.
     // Real booking buttons have data-testid="reservation-button-rgs://resy/..."
     // Fallback: button elements whose text matches /\d{1,2}:\d{2}\s*(AM|PM)/i
     slotButton: 'button[data-testid^="reservation-button-"]',
-    // Element shown when no availability exists for the selected date/party.
-    // Fallback: absence of slotButton elements is treated as no availability.
-    noSlotsMessage: '',
   },
   booking: {
     confirmButton: '',      // First confirm/continue button

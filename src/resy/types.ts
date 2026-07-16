@@ -2,8 +2,6 @@ export interface Restaurant {
   id: string;
   name: string;
   url: string;
-  neighborhood?: string;
-  cuisine?: string;
 }
 
 export interface Slot {

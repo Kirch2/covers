@@ -1,12 +1,13 @@
 import { Command } from 'commander';
-import { input, select, confirm } from '@inquirer/prompts';
-import ora from 'ora';
-import { loadConfig, saveConfig } from '../config/index.js';
+import { select, confirm } from '@inquirer/prompts';
+import { loadConfig } from '../config/index.js';
 import { launchBrowser, closeBrowser, restoreSession } from '../browser/session.js';
-import { findRestaurant, getAvailableSlots, filterSlotsByTime, venueKey } from '../resy/search.js';
-import { bookSlot, getPreferredSlot } from '../resy/book.js';
-import { success, error, info } from '../utils/display.js';
+import { getAvailableSlots, filterSlotsByTime, resolveVenue } from '../resy/search.js';
+import { bookSlot } from '../resy/book.js';
+import { resolveRestaurantName, resolveDate, resolvePartySize, resolveCity } from './shared.js';
+import { spinner, success, error, info, printReservationDetails } from '../utils/display.js';
 import { handleError } from '../utils/errors.js';
+import type { Browser } from 'playwright';
 import type { Slot } from '../resy/types.js';
 
 interface BookOptions {
@@ -17,6 +18,15 @@ interface BookOptions {
   slot?: string;
   city?: string;
   debug: boolean;
+}
+
+/** Case-insensitive exact match, then substring match, on slot time. */
+function findSlotByTime(slots: Slot[], time: string): Slot | undefined {
+  const needle = time.toLowerCase();
+  return (
+    slots.find((s) => s.time.toLowerCase() === needle) ??
+    slots.find((s) => s.time.toLowerCase().includes(needle))
+  );
 }
 
 export const bookCommand = new Command('book')
@@ -30,104 +40,45 @@ export const bookCommand = new Command('book')
   .option('--debug', 'print full stack traces on error', false)
   .action(async (options: BookOptions) => {
     const { debug } = options;
-
-    // ── 1. Load config ────────────────────────────────────────────────────────
     const config = loadConfig();
 
-    // ── 2. Resolve restaurant ─────────────────────────────────────────────────
-    let restaurantName: string;
-    if (options.restaurant !== undefined && options.restaurant !== '') {
-      restaurantName = options.restaurant;
-    } else if (config.defaultRestaurant !== undefined && config.defaultRestaurant !== '') {
-      restaurantName = config.defaultRestaurant;
-    } else {
-      restaurantName = await input({ message: 'Restaurant name:' });
-    }
-
-    // ── 3. Resolve date ───────────────────────────────────────────────────────
-    let date: string;
-    if (options.date !== undefined && options.date !== '') {
-      date = options.date;
-    } else {
-      date = await input({
-        message: 'Date (YYYY-MM-DD):',
-        validate: (value: string) =>
-          /^\d{4}-\d{2}-\d{2}$/.test(value) || 'Please enter a date in YYYY-MM-DD format',
-      });
-    }
-
-    // ── 4. Resolve party size ─────────────────────────────────────────────────
-    let partySize: number;
-    if (options.party !== undefined && options.party !== '') {
-      const parsed = parseInt(options.party, 10);
-      partySize = !isNaN(parsed) && parsed > 0 ? parsed : (config.defaultPartySize ?? 2);
-    } else {
-      const defaultSize = config.defaultPartySize ?? 2;
-      const raw = await input({
-        message: 'Party size:',
-        default: String(defaultSize),
-        validate: (value: string) => {
-          const n = parseInt(value, 10);
-          return (Number.isInteger(n) && n > 0) || 'Please enter a positive whole number';
-        },
-      });
-      const parsed = parseInt(raw, 10);
-      partySize = !isNaN(parsed) && parsed > 0 ? parsed : defaultSize;
-    }
-
-    // ── 5. Resolve time preference (optional, fallback to config) ─────────────
+    const restaurantName = await resolveRestaurantName(options.restaurant, config);
+    const date = await resolveDate(options.date);
+    const partySize = await resolvePartySize(options.party, config);
+    const city = resolveCity(options.city, config);
     const timePreference: string | undefined =
       options.time !== undefined && options.time !== ''
         ? options.time
         : config.defaultTimePreference;
 
-    // ── 6. Start spinner ──────────────────────────────────────────────────────
-    const spin = ora('Searching for available slots...').start();
-
-    let browser: import('playwright').Browser | undefined;
+    const spin = spinner('Searching for available slots...');
+    let browser: Browser | undefined;
 
     try {
-      // ── 7. Launch browser (headless) ─────────────────────────────────────
-      const { browser: b, page } = await launchBrowser(false);
+      // Headed unless HEADLESS=true in the environment.
+      const { browser: b, page } = await launchBrowser();
       browser = b;
 
-      // ── 8. Restore session ───────────────────────────────────────────────
       await restoreSession(page, config);
-
-      // ── 9. Find restaurant (use cache if available) ──────────────────────
-      const city =
-        options.city !== undefined && options.city !== ''
-          ? options.city
-          : (config.defaultCity ?? 'new-york-ny');
-      const cachedUrl = config.venueCache?.[venueKey(restaurantName)];
-      const restaurant = await findRestaurant(page, restaurantName, city, cachedUrl);
-
-      if (cachedUrl === undefined) {
-        const cache = { ...(config.venueCache ?? {}), [venueKey(restaurantName)]: restaurant.url.split('?')[0] };
-        saveConfig({ ...config, venueCache: cache });
-      }
-
-      // ── 10. Get available slots ──────────────────────────────────────────
+      const restaurant = await resolveVenue(page, restaurantName, city, config);
       const slots = await getAvailableSlots(page, restaurant, date, partySize);
-
-      // ── 11. Stop spinner ─────────────────────────────────────────────────
       spin.stop();
 
-      // ── 12. Handle no slots ──────────────────────────────────────────────
       if (slots.length === 0) {
         info('No available slots found.');
         return;
       }
 
-      // ── 13. Determine which slot to book ─────────────────────────────────
+      // ── Determine which slot to book ──────────────────────────────────────
       let selectedSlot: Slot;
 
       if (options.slot !== undefined && options.slot !== '') {
-        // --slot flag: find exact match
-        const slotTime = options.slot;
-        const matched = getPreferredSlot(slots, slotTime);
+        // --slot flag: book that exact time only — never a nearby substitute.
+        const matched = findSlotByTime(slots, options.slot);
         if (matched === undefined) {
-          error('No slot found matching: ' + slotTime);
+          error(
+            `No slot found matching: ${options.slot}. Available: ${slots.map((s) => s.time).join(', ')}`,
+          );
           return;
         }
         selectedSlot = matched;
@@ -150,7 +101,6 @@ export const bookCommand = new Command('book')
         });
       }
 
-      // ── 14. Confirm with user ────────────────────────────────────────────
       const confirmed = await confirm({
         message: `Book ${restaurant.name} for ${partySize} on ${date} at ${selectedSlot.time}?`,
       });
@@ -160,33 +110,20 @@ export const bookCommand = new Command('book')
         return;
       }
 
-      // ── 15. Start booking spinner ────────────────────────────────────────
-      const bookSpin = ora('Booking reservation...').start();
-
-      let reservation: import('../resy/types.js').Reservation;
+      const bookSpin = spinner('Booking reservation...');
       try {
-        // ── 16. Book the slot ──────────────────────────────────────────────
-        reservation = await bookSlot(page, selectedSlot);
+        const reservation = await bookSlot(page, selectedSlot);
         bookSpin.stop();
+        success('Reservation confirmed!');
+        printReservationDetails(reservation);
       } catch (e: unknown) {
         bookSpin.stop();
         throw e;
       }
-
-      // ── 17. Print confirmation ───────────────────────────────────────────
-      success('Reservation confirmed!');
-      info('Restaurant: ' + reservation.restaurant);
-      info('Date: ' + reservation.date + ' at ' + reservation.time);
-      info('Party: ' + reservation.partySize + ' guests');
-      if (reservation.confirmationCode !== undefined) {
-        info('Confirmation: ' + reservation.confirmationCode);
-      }
     } catch (e: unknown) {
-      // ── 18. Handle errors ────────────────────────────────────────────────
       spin.stop();
       handleError(e, debug);
     } finally {
-      // ── 19. Always close browser ─────────────────────────────────────────
       if (browser !== undefined) {
         await closeBrowser(browser);
       }

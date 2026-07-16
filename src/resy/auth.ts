@@ -1,5 +1,4 @@
 import { Page } from 'playwright';
-import { Config } from '../resy/types.js';
 import { selectors } from '../browser/selectors.js';
 import { AuthError } from '../utils/errors.js';
 
@@ -127,24 +126,4 @@ export async function login(page: Page, email: string, password: string): Promis
     throw new AuthError('Login timed out');
   }
   // outcome === 'success' — fall through, function returns void.
-}
-
-/**
- * Log out by clearing all session state from both the config store and the
- * live browser context.
- *
- * No selector lookups are needed here — logout is achieved by destroying
- * the persisted cookies rather than navigating through a UI logout flow.
- */
-export async function logout(
-  page: Page,
-  config: Config,
-  saveConfigFn: (_config: Config) => void,
-): Promise<void> {
-  // 1. Remove session cookies from the persisted config.
-  saveConfigFn({ ...config, sessionCookies: [] });
-
-  // 2. Clear all cookies from the live browser context so the current session
-  //    is invalidated immediately without needing to close the browser.
-  await page.context().clearCookies();
 }
