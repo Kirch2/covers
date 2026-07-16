@@ -53,4 +53,4 @@ dist/
 *.d.ts.map
 
 # Local CLI config — contains session cookies and credentials
-~/.resy-cli/
+~/.covers/

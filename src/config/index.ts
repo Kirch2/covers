@@ -4,10 +4,10 @@ import path from 'path';
 import type { Config } from '../resy/types.js';
 
 /**
- * Returns the default config directory: ~/.resy-cli
+ * Returns the default config directory: ~/.covers
  */
 function defaultConfigDir(): string {
-  return path.join(os.homedir(), '.resy-cli');
+  return path.join(os.homedir(), '.covers');
 }
 
 /**
@@ -18,7 +18,7 @@ function configFilePath(configDir: string): string {
 }
 
 /**
- * Reads ~/.resy-cli/config.json (or the file at `configDir`) if it exists,
+ * Reads ~/.covers/config.json (or the file at `configDir`) if it exists,
  * merges in environment variables, and returns a typed Config object.
  *
  * Environment variable precedence (highest wins):
@@ -64,7 +64,7 @@ export function loadConfig(configDir: string = defaultConfigDir()): Config {
 }
 
 /**
- * Writes `config` to ~/.resy-cli/config.json (or to `configDir`).
+ * Writes `config` to ~/.covers/config.json (or to `configDir`).
  * Creates the directory if it does not exist.
  *
  * Sensitive fields (email, sessionCookies) are written to disk but
@@ -80,7 +80,7 @@ export function saveConfig(config: Config, configDir: string = defaultConfigDir(
 }
 
 /**
- * Deletes ~/.resy-cli/config.json (or the file at `configDir`).
+ * Deletes ~/.covers/config.json (or the file at `configDir`).
  * Does not throw if the file is already absent.
  *
  * @param configDir  Override the config directory (used by tests).

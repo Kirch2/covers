@@ -16,7 +16,7 @@ import type { Config } from './resy/types.js';
 import type { Page } from 'playwright';
 
 const server = new Server(
-  { name: 'resy', version: '0.1.0' },
+  { name: 'covers', version: '0.1.0' },
   { capabilities: { tools: {} } },
 );
 

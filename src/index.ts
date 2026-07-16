@@ -11,7 +11,7 @@ import { watchCommand } from "./commands/watch.js";
 const program = new Command();
 
 program
-  .name("resy")
+  .name("covers")
   .description("CLI tool for interacting with Resy.com")
   .version("0.1.0");
 

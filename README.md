@@ -1,4 +1,4 @@
-# righthisway
+# covers
 
 A local TypeScript CLI for automating Resy restaurant reservation tasks using Playwright browser automation. Authenticate, search for open slots, book reservations, list upcoming reservations, cancel, or watch for availability and auto-book when a slot opens — all from the terminal, with no cloud infrastructure required.
 
@@ -14,8 +14,8 @@ A local TypeScript CLI for automating Resy restaurant reservation tasks using Pl
 ## Install
 
 ```bash
-git clone https://github.com/Kirch2/righthisway.git
-cd righthisway
+git clone https://github.com/Kirch2/covers.git
+cd covers
 npm install
 npx playwright install chromium
 cp .env.example .env
@@ -28,7 +28,7 @@ cp .env.example .env
 
 ```bash
 npm run build
-npm link          # makes `resy` available globally
+npm link          # makes `covers` available globally
 
 # Or without linking:
 node dist/index.js <command>
@@ -43,7 +43,7 @@ npm run dev -- <command>
 
 ### `login`
 
-Authenticate with Resy and save your session to `~/.resy-cli/config.json`. Prompts for email and password if not set in `.env`.
+Authenticate with Resy and save your session to `~/.covers/config.json`. Prompts for email and password if not set in `.env`.
 
 **Flags:**
 
@@ -54,7 +54,7 @@ Authenticate with Resy and save your session to `~/.resy-cli/config.json`. Promp
 **Examples:**
 
 ```bash
-resy login
+covers login
 ```
 
 ---
@@ -76,8 +76,8 @@ Search for available reservation slots at a restaurant. Prints a table of availa
 **Examples:**
 
 ```bash
-resy search --restaurant "Raoul's" --date 2026-04-01 --party 2
-resy search --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM"
+covers search --restaurant "Raoul's" --date 2026-04-01 --party 2
+covers search --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM"
 ```
 
 ---
@@ -100,8 +100,8 @@ Book a reservation. Runs a search, then lets you pick a slot interactively or sk
 **Examples:**
 
 ```bash
-resy book --restaurant "Raoul's" --date 2026-04-01 --party 2
-resy book --restaurant "Raoul's" --date 2026-04-01 --party 2 --slot "7:30 PM"
+covers book --restaurant "Raoul's" --date 2026-04-01 --party 2
+covers book --restaurant "Raoul's" --date 2026-04-01 --party 2 --slot "7:30 PM"
 ```
 
 ---
@@ -119,7 +119,7 @@ List your upcoming Resy reservations in a formatted table.
 **Examples:**
 
 ```bash
-resy list
+covers list
 ```
 
 ---
@@ -137,7 +137,7 @@ Cancel an upcoming reservation. Fetches your reservations, presents an interacti
 **Examples:**
 
 ```bash
-resy cancel
+covers cancel
 ```
 
 ---
@@ -161,8 +161,8 @@ Poll for availability at an interval and auto-book when a matching slot opens. P
 **Examples:**
 
 ```bash
-resy watch --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM"
-resy watch --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM" --interval 30 --auto
+covers watch --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM"
+covers watch --restaurant "Raoul's" --date 2026-04-01 --party 2 --time "7:00 PM" --interval 30 --auto
 ```
 
 ---
@@ -183,7 +183,7 @@ TIMEZONE=America/New_York  # IANA timezone for all date calculations
 
 Credentials in `.env` are used automatically — no interactive prompt needed.
 
-### `~/.resy-cli/config.json`
+### `~/.covers/config.json`
 
 Persisted between runs. Created on first login. Stores:
 
@@ -191,9 +191,9 @@ Persisted between runs. Created on first login. Stores:
 - `defaultPartySize` — falls back to this when `--party` is not given
 - `defaultTimePreference` — falls back to this for slot filtering
 - `timezone` — IANA timezone string, e.g. `"America/New_York"`
-- `sessionCookies` — Playwright session cookies saved after `resy login`; this is what keeps you logged in across runs
+- `sessionCookies` — Playwright session cookies saved after `covers login`; this is what keeps you logged in across runs
 
-To reset everything, delete `~/.resy-cli/config.json` and run `resy login` again.
+To reset everything, delete `~/.covers/config.json` and run `covers login` again.
 
 ---
 
@@ -203,10 +203,10 @@ To reset everything, delete `~/.resy-cli/config.json` and run `resy login` again
 Set `HEADLESS=false` in `.env` to watch the browser window and see what's happening.
 
 **Captcha detected**
-Resy may show a captcha on login. Set `HEADLESS=false`, run `resy login`, and complete the captcha manually in the browser window. The session will be saved automatically after you pass it.
+Resy may show a captcha on login. Set `HEADLESS=false`, run `covers login`, and complete the captcha manually in the browser window. The session will be saved automatically after you pass it.
 
 **Session expired**
-Saved session cookies have expired. Run `resy login` again to get a fresh session.
+Saved session cookies have expired. Run `covers login` again to get a fresh session.
 
 **Slot books but no confirmation is shown**
 Resy's confirmation page structure may have changed. Check `src/browser/selectors.ts` and update the booking confirmation selectors to match the current DOM.
@@ -243,12 +243,12 @@ npm run build:watch
 src/
 ├── index.ts                  # CLI entry point, registers all commands
 ├── commands/
-│   ├── login.ts              # resy login
-│   ├── search.ts             # resy search
-│   ├── book.ts               # resy book
-│   ├── list.ts               # resy list
-│   ├── cancel.ts             # resy cancel
-│   └── watch.ts              # resy watch
+│   ├── login.ts              # covers login
+│   ├── search.ts             # covers search
+│   ├── book.ts               # covers book
+│   ├── list.ts               # covers list
+│   ├── cancel.ts             # covers cancel
+│   └── watch.ts              # covers watch
 ├── browser/
 │   ├── session.ts            # Launch/close browser, cookie save/restore
 │   └── selectors.ts          # All Resy DOM selectors in one place
@@ -260,7 +260,7 @@ src/
 │   ├── cancel.ts             # Cancellation flow
 │   └── types.ts              # Shared TypeScript types
 ├── config/
-│   └── index.ts              # Read/write ~/.resy-cli/config.json
+│   └── index.ts              # Read/write ~/.covers/config.json
 └── utils/
     ├── date.ts               # Date formatting and timezone helpers
     ├── display.ts            # Tables, spinners, colored output

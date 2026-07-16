@@ -12,7 +12,7 @@ import type { Config } from '../../src/resy/types.js';
 
 function makeTempDir(): string {
   // Create a unique temp directory for each test so tests are fully isolated.
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'resy-cli-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'covers-test-'));
 }
 
 function rmTempDir(dir: string): void {
