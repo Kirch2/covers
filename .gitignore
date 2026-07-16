@@ -1,6 +1,4 @@
 # Build artifacts
-src/**/*.js
-index.js
 dist/
 build/
 *.tsbuildinfo
