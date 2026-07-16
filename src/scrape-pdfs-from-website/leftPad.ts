@@ -1,7 +1,4 @@
-// // // //
-export function leftPad(num: number) {
-  if (num < 10) {
-    return `0${num}`;
-  }
-  return String(num);
-}
+export function leftPad(num: number | string, length = 2, char = '0'): string {
+  const str = String(num);
+  return str.length >= length ? str : char.repeat(length - str.length) + str;
+} 

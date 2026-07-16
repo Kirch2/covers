@@ -1,7 +1,6 @@
 # Build artifacts
 src/**/*.js
 index.js
-cdk.out
 dist/
 build/
 *.tsbuildinfo
@@ -45,3 +44,9 @@ Thumbs.db
 
 # Project specific
 data/
+results/
+
+# Node
+node_modules/
+dist/
+*.log

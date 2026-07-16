@@ -1,10 +1,4 @@
-import * as AWS from "aws-sdk";
-export const s3obj = new AWS.S3();
-export const S3_BUCKET_NAME = process.env.S3_BUCKET_NAME || "";
 export const EMAIL = process.env.EMAIL || "";
-export const db = new AWS.DynamoDB.DocumentClient();
-export const TABLE_NAME = process.env.TABLE_NAME || "";
-export const PRIMARY_KEY = process.env.PRIMARY_KEY || "";
 export const PASSWORD = process.env.PASSWORD || "";
 export const SEAT_COUNT = process.env.SEAT_COUNT || "4";
 export const LOOK_AHEAD_DAY_COUNT: number = Number(
@@ -16,8 +10,6 @@ export const ENABLE_SCREENSHOTS: boolean =
   process.env.ENABLE_SCREENSHOTS === "TRUE";
 export const RESTAURANT_URL =
   process.env.RESTAURANT_URL || "https://resy.com/cities/ny/stk-meatpacking";
-export const lambdaStartTime = new Date();
-export const SCREENSHOTS: string[] = [];
 
 import { leftPad } from "./leftPad";
 export function getDateParam() {
