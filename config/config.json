@@ -1,8 +1,0 @@
-{
-  "email": "test@example.com",
-  "password": "test-password",
-  "restaurantSlug": "carbone",
-  "seatCount": 2,
-  "lookAheadDays": 30,
-  "checkIntervalMinutes": 5
-} 

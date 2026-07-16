@@ -50,3 +50,9 @@ results/
 node_modules/
 dist/
 *.log
+# Sourcemaps
+*.js.map
+*.d.ts.map
+
+# Local CLI config — contains session cookies and credentials
+~/.resy-cli/
